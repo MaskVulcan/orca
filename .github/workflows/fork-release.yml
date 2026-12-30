@@ -1,0 +1,447 @@
+name: Fork Multi-Platform Release
+
+# Automated multi-platform release pipeline for MaskVulcan/orca (free GitHub-hosted runners, zero proprietary certs required):
+#   1. Cross-platform orcad-template (for SSH managed servers on Linux/macOS/Windows)
+#   2. Linux headless server tarballs (orca-server-linux-x64.tar.gz & arm64 + install-orca-server.sh)
+#   3. macOS Apple Silicon desktop installer (orca-macos-arm64.dmg + zip + latest-mac.yml)
+#   4. Windows x64 desktop installer (orca-windows-setup.exe + latest.yml + stable.yml)
+#   5. Android companion APK (orca-android.apk)
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.5.0). Leave empty to auto-increment patch version.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Resolve release tag and version
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "$INPUT_TAG" ]]; then
+            tag="${INPUT_TAG#refs/tags/}"
+            [[ "$tag" == v* ]] || tag="v$tag"
+          else
+            base_ver="$(node -p "require('./package.json').version.split('-')[0]")"
+            major_minor="${base_ver%.*}"
+            base_patch="${base_ver##*.}"
+            existing_tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref | sub("^refs/tags/v"; "")' 2>/dev/null || true)"
+            max_patch="$base_patch"
+            while IFS= read -r ver; do
+              if [[ "$ver" =~ ^${major_minor//./\\.}\.([0-9]+)$ ]]; then
+                p="${BASH_REMATCH[1]}"
+                if (( p >= max_patch )); then
+                  max_patch=$(( p + 1 ))
+                fi
+              fi
+            done <<< "$existing_tags"
+            if (( max_patch == base_patch )); then
+              max_patch=$(( base_patch + 1 ))
+            fi
+            tag="v${major_minor}.${max_patch}"
+          fi
+          version="${tag#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid semver version '$version' from tag '$tag'"
+            exit 1
+          fi
+          is_prerelease="false"
+          if [[ "$version" == *-* ]]; then
+            is_prerelease="true"
+          fi
+          echo "Resolved release: tag=$tag version=$version sha=$sha prerelease=$is_prerelease"
+          {
+            echo "sha=$sha"
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "is_prerelease=$is_prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  orcad-template:
+    needs: prepare
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      reuse_windows_prebuild_cache: true
+
+  linux-server:
+    needs: [prepare, orcad-template]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/orca-server-artifact.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      template_artifact: orcad-template
+
+  build-macos:
+    needs: [prepare, orcad-template]
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+
+      - name: Ensure Rust toolchain and Apple targets
+        run: |
+          set -euo pipefail
+          (cd native && rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin)
+
+      - name: Install dependencies
+        run: |
+          pnpm install:release
+          pnpm -C mobile install --frozen-lockfile
+
+      - name: Build desktop, native helpers, web, and mobile-web assets
+        run: |
+          pnpm run build:wsl-guest
+          pnpm run build:native
+          pnpm run build:release:javascript
+
+      - name: Download qualified orcad-template
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      - name: Package macOS arm64 DMG & ZIP
+        env:
+          ORCA_FORK_RELEASE: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+          ORCA_BUILD_COMMIT: ${{ needs.prepare.outputs.sha }}
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg zip --arm64 --publish never
+          node config/scripts/desktop-distribution/macos/gate-mac-update-manifests.mjs dist
+          ls -lh dist/
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-release-assets
+          path: |
+            dist/orca-macos-arm64.dmg
+            dist/orca-macos-arm64.dmg.blockmap
+            dist/*-mac.zip
+            dist/*-mac.zip.blockmap
+            dist/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 3
+
+  build-windows:
+    needs: [prepare, orcad-template]
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    env:
+      JOBS: max
+      NODE_OPTIONS: --max-old-space-size=4096
+      TrackFileAccess: 'false'
+    steps:
+      - name: Configure parallel git checkout
+        shell: bash
+        run: git config --global checkout.workers 0
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        id: setup-node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
+
+      - name: Ensure Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd native && rustup toolchain install)
+
+      - name: Install dependencies and prepare Windows Electron native runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          if [ -d node_modules/bun ]; then
+            pnpm rebuild bun
+          fi
+          pnpm run --if-present build:packages
+
+      - name: Prepare Windows Electron native addons
+        uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.setup-node.outputs.node-version }}
+          persist-native-cache: 'false'
+
+      - name: Install mobile-web dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Prebuild Windows Rust helpers and desktop release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for helper in windows-cli-launcher windows-agent-hook; do
+            script="config/scripts/native-build/windows/build-$helper.mjs"
+            if [[ -f "$script" ]]; then node "$script"; fi
+          done
+          for helper in orca-terminal-host orca-sidecar; do
+            script="config/scripts/native-build/build-$helper.mjs"
+            if [[ -f "$script" ]]; then node "$script"; fi
+          done
+          pnpm run build:wsl-guest
+          pnpm run build:native
+          pnpm run build:release:javascript
+
+      - name: Download qualified orcad-template
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      - name: Package Windows x64 NSIS installer
+        shell: bash
+        env:
+          ORCA_FORK_RELEASE: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+          ORCA_BUILD_COMMIT: ${{ needs.prepare.outputs.sha }}
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
+          cp dist/latest.yml dist/stable.yml
+          ls -lh dist/
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-assets
+          path: |
+            dist/orca-windows-setup.exe
+            dist/orca-windows-setup.exe.blockmap
+            dist/latest.yml
+            dist/stable.yml
+          if-no-files-found: error
+          retention-days: 3
+
+  build-android:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install mobile dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Expo prebuild Android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build Android release APK
+        run: |
+          set -euo pipefail
+          cd android && ./gradlew assembleRelease --parallel --build-cache \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/orca-android.apk"
+          ls -lh "$RUNNER_TEMP/orca-android.apk"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release-assets
+          path: ${{ runner.temp }}/orca-android.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-release:
+    needs:
+      - prepare
+      - orcad-template
+      - linux-server
+      - build-macos
+      - build-windows
+      - build-android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout: |
+            /config/scripts/orcad-distribution/install-orca-server.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Download all platform release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-staging
+
+      - name: Assemble release assets and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          mkdir -p publish-assets
+
+          # 1. Pack orcad-template.tar.gz so local Mac developer builds can pull SSH templates effortlessly
+          tar -C release-staging/orcad-template -czf publish-assets/orcad-template.tar.gz .
+
+          # 2. Linux headless server tarballs + checksums + installer script
+          cp release-staging/orca-server-linux-x64/orca-server-linux-x64.tar.gz publish-assets/
+          cp release-staging/orca-server-linux-x64/orca-server-linux-x64.tar.gz.sha256 publish-assets/
+          cp release-staging/orca-server-linux-arm64/orca-server-linux-arm64.tar.gz publish-assets/
+          cp release-staging/orca-server-linux-arm64/orca-server-linux-arm64.tar.gz.sha256 publish-assets/
+          (
+            cd publish-assets
+            cat orca-server-linux-x64.tar.gz.sha256 orca-server-linux-arm64.tar.gz.sha256 > orca-server-sha256sums.txt
+            sha256sum -c orca-server-sha256sums.txt
+            rm -f orca-server-linux-*.tar.gz.sha256
+          )
+          cp config/scripts/orcad-distribution/install-orca-server.sh publish-assets/install-orca-server.sh
+
+          # 3. macOS, Windows, and Android assets
+          cp release-staging/macos-release-assets/* publish-assets/
+          cp release-staging/windows-release-assets/* publish-assets/
+          cp release-staging/android-release-assets/orca-android.apk publish-assets/orca-android.apk
+
+          ls -lh publish-assets/
+
+          cat > release-notes.md <<EOF
+          ## MaskVulcan/orca 自研全平台构建 (${TAG})
+
+          基于提交 \`${SHA}\` 自动编译产出，内嵌完整跨平台 SSH 受管模板（\`orcad-template\`），更新源指向 \`${GITHUB_REPOSITORY}\`。
+
+          ### 各端安装与更新指引
+          - **macOS (Apple Silicon 工作本)**：下载 \`orca-macos-arm64.dmg\` 拖入 \`/Applications\`（若提示未公证，执行 \`xattr -dr com.apple.quarantine /Applications/Orca.app\` 即可）。
+          - **Windows (家里电脑)**：下载并运行 \`orca-windows-setup.exe\`，后续支持应用内从本仓库检测更新。
+          - **Linux 24h 云服务器 (无头服务端，非 root 用户执行)**：
+            \`\`\`bash
+            curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install-orca-server.sh | sh -s -- --version ${TAG}
+            \`\`\`
+          - **Android 手机**：下载 \`orca-android.apk\` 直接安装（与后续本仓库构建签名一致，支持覆盖升级）。
+          - **iPhone (iOS)**：直接在 App Store 安装官方 **Orca IDE** App，扫码配对上述自编译桌面端或 Linux 服务端即可使用。
+          EOF
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" publish-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md --prerelease="$IS_PRERELEASE" --draft=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" publish-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$SHA" \
+              --title "Orca ${TAG} (Custom Fork Build)" \
+              --notes-file release-notes.md \
+              --prerelease="$IS_PRERELEASE"
+          fi
