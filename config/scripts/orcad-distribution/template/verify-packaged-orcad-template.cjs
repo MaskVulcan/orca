@@ -280,8 +280,8 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all (or manifest base targets on fork releases without macOS runners). */
+function verifyPackagedOrcadTemplate(resourcesDir, targets) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
@@ -343,11 +343,19 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
   }
 
   const manifestTargets = requireRecord(manifest.targets, 'targets')
+  const baseTargets =
+    targets ??
+    (process.env.ORCA_FORK_RELEASE === '1'
+      ? ORCAD_TEMPLATE_TARGETS.filter((target) => Object.hasOwn(manifestTargets, target))
+      : ORCAD_TEMPLATE_TARGETS)
+  if (baseTargets.length === 0) {
+    throw new Error('[verify-packaged-orcad-template] manifest has no base targets')
+  }
   // Compat targets are optional: a build without the compat slot omits them.
   const compatTargets = COMPAT_SERVER_TARGETS.filter((target) =>
     Object.hasOwn(manifestTargets, target)
   )
-  const expectedTargets = [...targets, ...compatTargets]
+  const expectedTargets = [...baseTargets, ...compatTargets]
   requireExactNames(Object.keys(manifestTargets), expectedTargets, 'target manifest inventory')
   requireExactNames(
     readdirSync(join(templateDir, ORCAD_TEMPLATE_TARGETS_DIR)),

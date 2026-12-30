@@ -65,6 +65,10 @@ on:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
         type: boolean
         default: false
+      skip_macos_runners:
+        description: Skip hosted macOS runners in persistence and merge Linux + Windows slots only
+        type: boolean
+        default: false
   # Release and dev builds qualify every platform for the template they ship.
   workflow_call:
     inputs:
@@ -86,6 +90,10 @@ on:
         default: false
       disable_cache:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
+        type: boolean
+        default: false
+      skip_macos_runners:
+        description: Skip hosted macOS runners in persistence and merge Linux + Windows slots only
         type: boolean
         default: false
     secrets:
@@ -202,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.runners || '["ubuntu-22.04","ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2022","windows-11-arm"]') }}
+        os: ${{ inputs.skip_macos_runners && fromJSON('["windows-2022","windows-11-arm"]') || fromJSON(needs.changes.outputs.runners || '["ubuntu-22.04","ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2022","windows-11-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -1117,7 +1125,11 @@ jobs:
         shell: bash
         run: |
           node "$(if [ -f config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs ]; then printf %s config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs; else printf %s config/scripts/merge-orcad-prebuilds.mjs; fi)" "$RUNNER_TEMP"/orcad-prebuild-lanes/*
-          pnpm build:orcad-prebuilds --require-slots
+          if [ "${{ inputs.skip_macos_runners }}" = "true" ]; then
+            pnpm build:orcad-prebuilds --require-slots linux-x64-glibc,linux-arm64-glibc,linux-x64-musl,linux-arm64-musl,win32-x64,win32-arm64
+          else
+            pnpm build:orcad-prebuilds --require-slots
+          fi
           pnpm build:orcad-prebuilds --require-slots linux-x64-glibc217
       # The page the qualification lanes tested, not a rebuild.
       - uses: actions/download-artifact@v8
@@ -1139,8 +1151,14 @@ jobs:
       - name: Build desktop orcad template
         env:
           ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
+          ORCA_FORK_RELEASE: ${{ inputs.skip_macos_runners && '1' || '0' }}
           ORCAD_RUST_BIN_DIR: ${{ inputs.standalone_bun && format('{0}/orcad-rust-bins', runner.temp) || '' }}
-        run: pnpm build:orcad-template
+        run: |
+          if [ "${{ inputs.skip_macos_runners }}" = "true" ]; then
+            pnpm build:orcad-template --targets linux-x64-glibc,linux-arm64-glibc,linux-x64-musl,linux-arm64-musl,win32-x64,win32-arm64
+          else
+            pnpm build:orcad-template
+          fi
       - name: Report the template size
         shell: bash
         run: |

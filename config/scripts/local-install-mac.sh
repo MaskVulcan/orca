@@ -71,6 +71,7 @@ if [[ "${1:-}" == "--dmg" ]]; then
   TARGET_ARGS=(dmg --arm64)
 fi
 
+export ORCA_FORK_RELEASE="1"
 echo "[local-install-mac] Building Orca from fork ($REPO_ROOT) with args: ${TARGET_ARGS[*]} ..."
 pnpm run build:mac "${TARGET_ARGS[@]}"
 

@@ -18,6 +18,11 @@ on:
         required: false
         default: ''
         type: string
+      include_hosted_macos:
+        description: 'Attempt hosted macOS runner build (disabled by default due to GitHub free macOS pool queue timeouts)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -101,6 +106,7 @@ jobs:
     with:
       ref: ${{ needs.prepare.outputs.sha }}
       reuse_windows_prebuild_cache: true
+      skip_macos_runners: ${{ inputs.include_hosted_macos != true }}
 
   linux-server:
     needs: [prepare, orcad-template]
@@ -114,6 +120,7 @@ jobs:
 
   build-macos:
     needs: [prepare, orcad-template]
+    if: ${{ inputs.include_hosted_macos == true }}
     runs-on: macos-15
     timeout-minutes: 90
     permissions:
@@ -366,6 +373,14 @@ jobs:
       - build-macos
       - build-windows
       - build-android
+    if: >-
+      ${{ !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.orcad-template.result == 'success' &&
+      needs.linux-server.result == 'success' &&
+      needs.build-windows.result == 'success' &&
+      needs.build-android.result == 'success' &&
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -411,8 +426,10 @@ jobs:
           )
           cp config/scripts/orcad-distribution/install-orca-server.sh publish-assets/install-orca-server.sh
 
-          # 3. macOS, Windows, and Android assets
-          cp release-staging/macos-release-assets/* publish-assets/
+          # 3. macOS (optional hosted), Windows, and Android assets
+          if [ -d release-staging/macos-release-assets ]; then
+            cp release-staging/macos-release-assets/* publish-assets/
+          fi
           cp release-staging/windows-release-assets/* publish-assets/
           cp release-staging/android-release-assets/orca-android.apk publish-assets/orca-android.apk
 

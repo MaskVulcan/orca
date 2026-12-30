@@ -22,6 +22,10 @@ on:
         description: Sign the page the server gives phones; only official releases do
         type: boolean
         default: false
+      skip_macos_runners:
+        description: Skip hosted macOS runners (build Linux + Windows slots only for fork releases)
+        type: boolean
+        default: false
     secrets:
       ORCA_MOBILE_PAGE_SIGNING_KEYS:
         required: false
@@ -75,12 +79,13 @@ jobs:
         shell: bash
         env:
           RUNNER_PROFILE: github-hosted
+          SKIP_MAC: ${{ inputs.skip_macos_runners && '-no-mac' || '' }}
           ORCAD_RUNTIME_MODE: ${{ inputs.standalone_bun && 'bun' || 'node' }}
           PAGE_KEYS: ${{ inputs.sign_mobile_page && secrets.ORCA_MOBILE_PAGE_SIGNING_KEYS || '' }}
         run: |
           # Only the key ids: `-s` drops anything that is not `id:private`.
           page_key_ids=$(tr ',' '\n' <<< "$PAGE_KEYS" | cut -s -d: -f1 | tr -d ' ' | paste -sd+ -)
-          echo "key=orcad-qualified-template-v3-${page_key_ids:+signed:}${page_key_ids:-unsigned}-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "key=orcad-qualified-template-v3-${page_key_ids:+signed:}${page_key_ids:-unsigned}-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE$SKIP_MAC-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - if: ${{ !inputs.disable_cache }}
         uses: actions/cache/restore@v5
         id: restore
@@ -94,6 +99,7 @@ jobs:
         shell: bash
         env:
           ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
+          ORCA_FORK_RELEASE: ${{ inputs.skip_macos_runners && '1' || '0' }}
         run: |
           if node -e "const fs=require('node:fs'); require('./config/dark-build-switches.cjs').assertNotDarkBuild(['out/orcad-template']); const m=JSON.parse(fs.readFileSync('out/orcad-template/orcad-template.json','utf8')); const wantBun=process.env.ORCA_ORCAD_STANDALONE_BUN==='1'; if ((m.runtime==='standalone-bun')!==wantBun) process.exit(1); require(fs.existsSync('./config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs') ? './config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs' : './config/scripts/verify-packaged-orcad-template.cjs').verifyPackagedOrcadTemplate('out')"; then
             echo 'valid=true' >> "$GITHUB_OUTPUT"
@@ -124,6 +130,7 @@ jobs:
       reuse_windows_prebuild_cache: ${{ inputs.reuse_windows_prebuild_cache }}
       standalone_bun: ${{ inputs.standalone_bun }}
       disable_cache: ${{ inputs.disable_cache }}
+      skip_macos_runners: ${{ inputs.skip_macos_runners }}
     secrets:
       ORCA_MOBILE_PAGE_SIGNING_KEYS: ${{ inputs.sign_mobile_page && secrets.ORCA_MOBILE_PAGE_SIGNING_KEYS || '' }}
 
