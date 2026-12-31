@@ -344,6 +344,7 @@ export function StatusBarUsageArea({
             </DropdownMenu>
           </UsageNotices>
         ) : null}
+        {trailing}
         {anyVisible && !isEmptyUsageState && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -368,7 +369,6 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
-        {trailing}
       </div>
       {!menu ? (
         <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />

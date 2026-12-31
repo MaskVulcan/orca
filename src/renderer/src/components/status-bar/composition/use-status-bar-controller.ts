@@ -24,6 +24,7 @@ import {
 } from '../usage/usage-provider-settings-target'
 import { useStatusBarMenuFocusHandoff } from '../usage/status-bar-menu-handoff'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
+import { RELAY_BALANCE_FORCE_REFRESH_EVENT } from '../relay-balance/relay-balance-refresh-event'
 import {
   getUsageOwnerHostScope,
   useOwnerUsageRateLimits
@@ -206,6 +207,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
       rosterProviders.find((entry) => entry.provider === provider)?.status
     )
   const handleRefresh = async (): Promise<void> => {
+    window.dispatchEvent(new Event(RELAY_BALANCE_FORCE_REFRESH_EVENT))
     if (isRefreshing || !hostScope) {
       return
     }

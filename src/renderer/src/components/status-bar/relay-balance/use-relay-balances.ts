@@ -5,6 +5,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { RELAY_BALANCE_FORCE_REFRESH_EVENT } from './relay-balance-refresh-event'
 
 const RELAY_BALANCE_POLL_INTERVAL_MS = 5 * 60_000
 const REMOTE_FALLBACK_TIMEOUT_MS = 10_000
@@ -118,6 +119,10 @@ export function useRelayBalances(): RelayBalanceViewState {
   useEffect(() => {
     mountedRef.current = true
     void refresh(false)
+    const onForceRefresh = (): void => {
+      void refresh(true)
+    }
+    window.addEventListener(RELAY_BALANCE_FORCE_REFRESH_EVENT, onForceRefresh)
     const stopInterval = installWindowVisibilityInterval({
       run: () => void refresh(false),
       intervalMs: RELAY_BALANCE_POLL_INTERVAL_MS,
@@ -125,6 +130,7 @@ export function useRelayBalances(): RelayBalanceViewState {
     })
     return () => {
       mountedRef.current = false
+      window.removeEventListener(RELAY_BALANCE_FORCE_REFRESH_EVENT, onForceRefresh)
       stopInterval()
     }
   }, [refresh, runtimeEnvironments.length])
