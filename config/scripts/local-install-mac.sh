@@ -72,7 +72,15 @@ if [[ "${1:-}" == "--dmg" ]]; then
 fi
 
 export ORCA_FORK_RELEASE="1"
-echo "[local-install-mac] Building Orca from fork ($REPO_ROOT) with args: ${TARGET_ARGS[*]} ..."
+if [ -z "${ORCA_LOCAL_BUILD_VERSION:-}" ]; then
+  LATEST_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1 || true)"
+  if [[ "$LATEST_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+    NEXT_PATCH=$(( BASH_REMATCH[3] + 1 ))
+    SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+    export ORCA_LOCAL_BUILD_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${NEXT_PATCH}-local.$(date +%s)000.${SHORT_SHA}"
+  fi
+fi
+echo "[local-install-mac] Building Orca from fork ($REPO_ROOT) with args: ${TARGET_ARGS[*]} (version=${ORCA_LOCAL_BUILD_VERSION:-auto}) ..."
 pnpm run build:mac "${TARGET_ARGS[@]}"
 
 BUILT_APP="$REPO_ROOT/dist/mac-arm64/Orca.app"
