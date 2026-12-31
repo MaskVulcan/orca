@@ -44,6 +44,7 @@ import { listAgentAccounts, removeAgentAccount, selectAgentAccount } from './acc
 import { readAntigravityAccountsForList } from './antigravity-account-commands'
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { errorMessage } from '../../shared/errors/error-message'
+import { formatRelayUsd } from '#shared/agent-usage/relay-balance/relay-balance-types'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 type AccountsListSnapshot = RpcResultByMethod['accounts.list'] & {
@@ -306,5 +307,26 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
   'account rm': async (ctx) => {
     rejectAccountRemoteSelectionFlags(ctx, 'orca account rm')
     await removeAgentAccount(ctx)
+  },
+  'account relay-balance': async (ctx) => {
+    const forceRefresh = ctx.flags.get('refresh') === true
+    const response = await ctx.client.call('accounts.relayBalances', { forceRefresh })
+    printResult(response, ctx.json, (snapshot) => {
+      if (snapshot.entries.length === 0) {
+        return 'No relay station credentials discovered on this host.'
+      }
+      return snapshot.entries
+        .map((entry) => {
+          const remaining = formatRelayUsd(entry.remainingUsd)
+          const used = formatRelayUsd(entry.usedUsd)
+          const granted = formatRelayUsd(entry.grantedUsd)
+          const tokens = entry.tokenLabels.length > 0 ? ` [${entry.tokenLabels.join(', ')}]` : ''
+          if (entry.error) {
+            return `${entry.name} (${entry.origin}): ERROR — ${entry.error}`
+          }
+          return `${entry.name}: ${remaining} remaining (used ${used} / total ${granted})${tokens}`
+        })
+        .join('\n')
+    })
   }
 }

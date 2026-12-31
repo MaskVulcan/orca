@@ -47,6 +47,11 @@ const SshStatusSegment = lazyWithPreload(() =>
     default: module.SshStatusSegment
   }))
 )
+const RelayBalanceStatusSegment = lazyWithPreload(() =>
+  import('./relay-balance/RelayBalanceStatusSegment').then((module) => ({
+    default: module.RelayBalanceStatusSegment
+  }))
+)
 
 function RemoteHostStatus(): React.JSX.Element | null {
   const hasHosts = useAppStoreFields(
@@ -106,6 +111,7 @@ export function StatusBarSurface({
     showFloatingWorkspaceAttentionDot,
     showGitBlame,
     showPorts,
+    showRelayBalance,
     showResourceUsage,
     showSsh
   } = controller
@@ -146,6 +152,7 @@ export function StatusBarSurface({
               <CaffeinateStatusSegment />
             </>
           ) : null}
+          {showRelayBalance ? <RelayBalanceStatusSegment.WithFallback fallback={null} /> : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}
           {petEnabled ? <PetStatusSegment.WithFallback fallback={null} /> : null}
           {showResourceUsage ? <ResourceUsageStatusSegment.WithFallback fallback={null} /> : null}

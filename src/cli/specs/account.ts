@@ -1,3 +1,4 @@
+import { CLI_GLOBAL_FLAGS } from '#shared/cli/cli-argument-boundary'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 import type { CommandSpec } from '../discovery/command-spec'
 
@@ -73,6 +74,27 @@ export const ACCOUNT_COMMAND_SPECS: CommandSpec[] = [
       'OpenCode chats stop automatically and continue on another login.',
       "If only this computer's own login is left, OpenCode then saves them in this computer's own history.",
       'The Antigravity account agy is signed in to cannot be removed. Removing the selected account clears the selection, so agy launches with its own login.'
+    ]
+  },
+  {
+    path: ['account', 'relay-balance'],
+    aliases: [['relay-balance']],
+    summary: 'Show remaining USD balances for configured AI relay stations',
+    rootHelp: {
+      section: 'Accounts',
+      summary: 'Show remaining USD balances for configured AI relay stations'
+    },
+    usage: 'orca account relay-balance [--refresh] [--environment <host>] [--json]',
+    allowedFlags: [...CLI_GLOBAL_FLAGS, 'refresh'],
+    booleanFlags: ['refresh'],
+    notes: [
+      'Auto-discovers relay endpoints and API keys from local Codex/Claude router configs or ~/.orca/relay-balances.json.',
+      'Pass --refresh to bypass the 60-second balance cache, or --environment <host> to query a paired remote Orca server.'
+    ],
+    examples: [
+      'orca relay-balance',
+      'orca account relay-balance --refresh',
+      'orca relay-balance --json'
     ]
   }
 ]

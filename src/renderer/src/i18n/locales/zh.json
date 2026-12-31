@@ -429,7 +429,13 @@
         "antigravityToggleDescription": "当前工作区的订阅用量。",
         "deepseekToggleDescription": "API 预付余额。",
         "copilotToggleDescription": "Copilot CLI 账户剩余的 AI 额度。",
-        "mistralVibeToggleDescription": "来自 Vibe CLI 的每月预算。"
+        "mistralVibeToggleDescription": "来自 Vibe CLI 的每月预算。",
+        "relayBalanceTitle": "中转站余额",
+        "relayBalanceDescription": "在状态栏中显示已配置的 AI 中转站剩余美元额度。",
+        "relayBalanceKeywordRelay": "中转站",
+        "relayBalanceKeywordBalance": "余额",
+        "relayBalanceKeywordQuota": "额度",
+        "relayBalanceToggleDescription": "实时汇总已配置的 Codex 与 Claude API 中转站美元余额。"
       },
       "menuBarIcon": {
         "description": "从 macOS 菜单栏访问 Orca 并查看活动。",
@@ -37018,6 +37024,18 @@
       "blockedUntilReset": "已阻止，{{window}} 限额将在 {{duration}} 后重置",
       "blockedUntilResetUnknown": "已阻止，直到 {{window}} 限额重置",
       "cursorModelsPool": "Cursor 模型"
+    },
+    "relayBalance": {
+      "menuLabel": "中转站余额",
+      "usedOfTotal": "已用 {{used}} / {{total}}",
+      "remainingPercent": "剩余 {{percent}}%",
+      "ariaLabel": "中转站余额：{{summary}}",
+      "tooltip": "中转站余额 — {{summary}}（点击查看明细）",
+      "popoverTitle": "中转站余额",
+      "refreshAction": "刷新中转站余额",
+      "updatedAt": "更新于 {{time}}",
+      "errorShort": "异常",
+      "currencyUsd": "USD"
     }
   },
   "workspaceCleanup": {

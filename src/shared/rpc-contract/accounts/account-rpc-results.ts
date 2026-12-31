@@ -10,6 +10,7 @@ import type { HostAccountSignInStatus } from '../../agent-accounts/host-account-
 import type { DeepSeekCredentialsStatus } from '../../agent-accounts/usage-credentials/deepseek-credentials-status'
 import type { MiniMaxCredentialsStatus } from '../../agent-accounts/usage-credentials/minimax-credentials-status'
 import type { ZcodePlanCredentialsStatus } from '../../agent-accounts/usage-credentials/zcode-plan-sites'
+import type { RelayBalancesSnapshot } from '../../agent-usage/relay-balance/relay-balance-types'
 import type {
   ClaudeAccountSelectResult,
   ClaudeAccountSignIn,
@@ -79,6 +80,7 @@ export type AccountRpcResults = {
   'accounts.minimaxCredentialsStatus': MiniMaxCredentialsStatus
   'accounts.minimaxSaveApiKey': MiniMaxCredentialsStatus
   'accounts.minimaxSaveSessionCookie': MiniMaxCredentialsStatus
+  'accounts.relayBalances': RelayBalancesSnapshot
   'accounts.removeClaude': ClaudeRateLimitAccountsState
   'accounts.removeCodex': CodexRateLimitAccountsState
   'accounts.removeData': ManagedDataAccountsState

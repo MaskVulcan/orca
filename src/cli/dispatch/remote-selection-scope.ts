@@ -6,7 +6,11 @@ export function ignoresRemoteSelection(
   flags?: ReadonlyMap<string, string | boolean>
 ): boolean {
   return (
-    commandPath[0] === 'account' ||
+    (commandPath[0] === 'account' &&
+      !(
+        commandPath[1] === 'relay-balance' &&
+        (flags?.has('environment') === true || flags?.has('pairing-code') === true)
+      )) ||
     commandPath[0] === 'auth' ||
     commandPath[0] === 'artifacts' ||
     commandPath[0] === 'environment' ||

@@ -1717,7 +1717,13 @@
         "antigravityToggleDescription": "Subscription usage for the active workspace.",
         "deepseekToggleDescription": "Prepaid API balance.",
         "copilotToggleDescription": "AI credits remaining on your Copilot CLI account.",
-        "mistralVibeToggleDescription": "Monthly budget from the Vibe CLI."
+        "mistralVibeToggleDescription": "Monthly budget from the Vibe CLI.",
+        "relayBalanceTitle": "Relay balance",
+        "relayBalanceDescription": "Show remaining USD balances for configured AI relay stations in the status bar.",
+        "relayBalanceKeywordRelay": "relay",
+        "relayBalanceKeywordBalance": "balance",
+        "relayBalanceKeywordQuota": "quota",
+        "relayBalanceToggleDescription": "Live USD balance summary for configured Codex and Claude API relay stations."
       },
       "menuBarIcon": {
         "description": "Access Orca and check activity from the macOS menu bar.",
@@ -37076,6 +37082,18 @@
       "blockedUntilReset": "Blocked until the {{window}} limit resets in {{duration}}",
       "blockedUntilResetUnknown": "Blocked until the {{window}} limit resets",
       "cursorModelsPool": "Cursor Models"
+    },
+    "relayBalance": {
+      "menuLabel": "Relay Balance",
+      "usedOfTotal": "Used {{used}} / {{total}}",
+      "remainingPercent": "{{percent}}% left",
+      "ariaLabel": "Relay Balance: {{summary}}",
+      "tooltip": "Relay Balance — {{summary}} (click for details)",
+      "popoverTitle": "Relay Balance",
+      "refreshAction": "Refresh relay balances",
+      "updatedAt": "Updated {{time}}",
+      "errorShort": "ERR",
+      "currencyUsd": "USD"
     }
   },
   "files": {

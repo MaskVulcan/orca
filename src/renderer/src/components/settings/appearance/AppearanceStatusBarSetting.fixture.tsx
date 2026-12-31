@@ -21,7 +21,7 @@ import {
 const NOW = Date.now()
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-const CHROME: StatusBarItem[] = ['ssh', 'resource-usage', 'ports', 'git-blame']
+const CHROME: StatusBarItem[] = ['ssh', 'resource-usage', 'ports', 'git-blame', 'relay-balance']
 const win = (usedPercent: number, windowMinutes: number, resetsInMs: number) => ({
   usedPercent,
   windowMinutes,

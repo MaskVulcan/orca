@@ -85,5 +85,23 @@ export const getStatusBarToggles = createLocalizedCatalog((): readonly StatusBar
       'settings.appearance.statusBar.gitBlameToggleDescription',
       'See who last changed the current line and when. Click to open the commit.'
     )
+  },
+  {
+    id: 'relay-balance',
+    title: translate('settings.appearance.statusBar.relayBalanceTitle', 'Relay balance'),
+    description: translate(
+      'settings.appearance.statusBar.relayBalanceDescription',
+      'Show remaining USD balances for configured AI relay stations in the status bar.'
+    ),
+    keywords: searchKeywords([
+      ['auto.components.settings.appearance.search.896eb53fd4', 'status bar'],
+      ['settings.appearance.statusBar.relayBalanceKeywordRelay', 'relay'],
+      ['settings.appearance.statusBar.relayBalanceKeywordBalance', 'balance'],
+      ['settings.appearance.statusBar.relayBalanceKeywordQuota', 'quota']
+    ]),
+    toggleDescription: translate(
+      'settings.appearance.statusBar.relayBalanceToggleDescription',
+      'Live USD balance summary for configured Codex and Claude API relay stations.'
+    )
   }
 ])

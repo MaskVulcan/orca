@@ -237,3 +237,9 @@ export const ContinueLimitedAgentsParams = lazyZodSchema(() =>
     cutIds: z.array(z.string().min(1)).min(1)
   })
 )
+
+export const RelayBalancesParams = lazyZodSchema(() =>
+  z.object({
+    forceRefresh: z.boolean().optional()
+  })
+)
