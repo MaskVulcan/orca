@@ -120,7 +120,14 @@ export class BotTidyUpRunner {
       const owed = bots.some((b) => botTidyUp(b).on) && this.deps.power.settled() ? due(bots) : []
       // Read only when a run is due: on a Mac it asks the system whether this is a full wake.
       if (owed.length > 0 && (await this.deps.power.checkFullWake())) {
-        due(owed).forEach((bot) => void this.run(bot, 'scheduled'))
+        for (const bot of due(owed)) {
+          const online = this.deps.networkReachable
+            ? await this.deps.networkReachable(bot.agent).catch(() => false)
+            : true
+          if (online && this.scheduledMayStart(bot, this.deps.now())) {
+            void this.run(bot, 'scheduled')
+          }
+        }
       }
     } finally {
       this.ticking = false

@@ -29,6 +29,8 @@ export type BotLookAroundRunnerDeps = {
   /** Turns the bot's Look around off, after too many failed looks in a row. */
   turnOff: (bot: Bot) => Promise<void>
   power: BackgroundRunPower
+  /** Optional network/proxy reachability precheck for scheduled looks; offline defers quietly without failing. */
+  networkReachable?: (agent: Bot['agent']) => Promise<boolean>
   now: () => number
   unsettled?: UnsettledBotSessions
 }

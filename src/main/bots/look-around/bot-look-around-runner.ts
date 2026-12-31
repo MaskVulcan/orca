@@ -149,7 +149,10 @@ export class BotLookAroundRunner {
           if (index > 0) {
             await yieldToEventLoop()
           }
-          if (!this.isRunning(bot.id)) {
+          const online = this.deps.networkReachable
+            ? await this.deps.networkReachable(bot.agent).catch(() => false)
+            : true
+          if (online && !this.isRunning(bot.id)) {
             void this.run(bot, slot)
           }
         }

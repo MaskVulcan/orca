@@ -11,6 +11,7 @@ import { readAgentSessionRecordStore } from '../../runtime/orchestration/address
 import { botBackgroundUsageLimit } from '../automations/bot-background-usage-limit'
 import { botTurns, runtimeBotAutomationSessions } from '../runs/bot-automation-sessions'
 import { systemBackgroundRunPower } from '../automations/bot-background-run-power'
+import { isBotBackgroundNetworkReachable } from '../automations/bot-background-network-reachability'
 import { requireStructuredHost } from '../chats/bot-chat-session'
 import { botChatReads } from '../chats/bot-chat-reads'
 import { withoutExpiredAttachmentReferencesInText } from './bot-chat-attachment-references'
@@ -181,6 +182,7 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
       }
     },
     power: systemBackgroundRunPower(),
+    networkReachable: isBotBackgroundNetworkReachable,
     changed: (botId) =>
       runtime.parts.bots.notifyBotsChanged({ botIds: [botId], kinds: ['lookAround'] }),
     now: Date.now

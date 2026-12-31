@@ -6,6 +6,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botTurns, runtimeBotAutomationSessions } from '../runs/bot-automation-sessions'
 import { botBackgroundUsageLimit } from '../automations/bot-background-usage-limit'
 import { systemBackgroundRunPower } from '../automations/bot-background-run-power'
+import { isBotBackgroundNetworkReachable } from '../automations/bot-background-network-reachability'
 import { requireStructuredHost } from '../chats/bot-chat-session'
 import { writeInChat } from '../chats/bot-chat-status-line'
 import { lookAroundOffNoteBody } from '../../../shared/bots/look-around/bot-look-around-off-note'
@@ -73,6 +74,7 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
       )
     },
     power: systemBackgroundRunPower(),
+    networkReachable: isBotBackgroundNetworkReachable,
     now: Date.now
   })
   runners.set(runtime, runner)
