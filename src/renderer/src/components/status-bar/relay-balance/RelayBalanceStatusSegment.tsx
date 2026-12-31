@@ -228,7 +228,7 @@ export const RelayBalanceStatusSegment = React.memo(
             tone="panel"
             wheelScroll
             side="top"
-            align="end"
+            align="start"
             sideOffset={8}
             {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
             className="w-[22rem] max-w-[calc(100vw-2rem)]"

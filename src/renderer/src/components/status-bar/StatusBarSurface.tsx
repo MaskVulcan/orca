@@ -137,7 +137,13 @@ export function StatusBarSurface({
       }}
     >
       {!isPairedWebClientWindow() ? <PluginStatusBarItems alignment="left" /> : null}
-      <StatusBarUsageArea view={controller} menu={controller} />
+      <StatusBarUsageArea
+        view={controller}
+        menu={controller}
+        trailing={
+          showRelayBalance ? <RelayBalanceStatusSegment.WithFallback fallback={null} /> : null
+        }
+      />
 
       {/* Why: attention segments shrink only after usage reaches its minimum, then scroll instead of
           compressing; the row's padding keeps edge badges and focus rings inside the scroll box. */}
@@ -152,7 +158,6 @@ export function StatusBarSurface({
               <CaffeinateStatusSegment />
             </>
           ) : null}
-          {showRelayBalance ? <RelayBalanceStatusSegment.WithFallback fallback={null} /> : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}
           {petEnabled ? <PetStatusSegment.WithFallback fallback={null} /> : null}
           {showResourceUsage ? <ResourceUsageStatusSegment.WithFallback fallback={null} /> : null}

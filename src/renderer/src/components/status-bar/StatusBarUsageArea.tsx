@@ -131,10 +131,12 @@ function UsageNotices(p: {
 /** The status bar's usage chips, their roster popover and the refresh button. */
 export function StatusBarUsageArea({
   view,
-  menu
+  menu,
+  trailing
 }: {
   view: StatusBarUsageView
   menu?: StatusBarController
+  trailing?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const [usageAreaRef, measuredWidths] = useUsageRowWidths()
@@ -366,6 +368,7 @@ export function StatusBarUsageArea({
             </TooltipContent>
           </Tooltip>
         )}
+        {trailing}
       </div>
       {!menu ? (
         <UsagePreviewDescription view={view} items={rosterProviders} mode={usageMode} now={now} />
